@@ -1,0 +1,873 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="Premium Stock Option Picker — Real-time scanning, scoring, and analysis dashboard" />
+  <meta name="theme-color" content="#0a0e17" />
+  <title>Option Scanner — Premium Trading Terminal</title>
+
+  <!-- Google Fonts: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+
+  <!-- Styles -->
+  <link rel="stylesheet" href="/static/styles.css" />
+
+  <!-- TradingView Widget Script -->
+  <script src="https://s3.tradingview.com/tv.js"></script>
+
+  <!-- Favicon (inline SVG data URI) -->
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>⚡</text></svg>" />
+</head>
+<body>
+
+<div id="app">
+
+  <!-- ═══════════════════ HEADER ═══════════════════ -->
+  <header class="header">
+    <div class="header-inner">
+
+      <!-- Brand -->
+      <div class="header-brand">
+        <svg width="28" height="28" viewBox="0 0 28 28" fill="none">
+          <rect width="28" height="28" rx="7" fill="#06b6d4" fill-opacity="0.15"/>
+          <path d="M7 18L11 10L15 15L21 7" stroke="#06b6d4" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+          <circle cx="21" cy="7" r="2" fill="#06b6d4"/>
+        </svg>
+        <span>Option<span class="accent">Scanner</span></span>
+      </div>
+
+      <!-- Meta info -->
+      <div class="header-meta">
+
+        <!-- Connection Status -->
+        <div class="status-indicator" id="connectionStatus">
+          <span class="status-dot disconnected" id="statusDot"></span>
+          <span id="statusText">Connecting…</span>
+        </div>
+
+        <!-- Market Status -->
+        <span class="market-badge closed" id="marketBadge">Market Closed</span>
+
+        <!-- Refresh Countdown -->
+        <div class="refresh-timer" id="refreshTimer">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="23 4 23 10 17 10"/>
+            <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/>
+          </svg>
+          <span id="countdownValue">--</span>s
+        </div>
+
+        <!-- Scan Now Button -->
+        <button class="btn-scan" id="scanNowBtn" title="Run scan now">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="23 4 23 10 17 10"/>
+            <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/>
+          </svg>
+          Scan Now
+        </button>
+
+        <!-- Help Info Button -->
+        <button id="scoringInfoBtn" title="Scoring & sorting methodology info" style="background: rgba(255,255,255,0.06); border: 1px solid var(--border-glass); color: var(--text-secondary); width: 32px; height: 32px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-weight: 700; cursor: pointer; transition: all 0.2s ease;">?</button>
+      </div>
+
+    </div>
+  </header>
+
+  <main class="container">
+
+    <!-- ═══════════════════ TOP PICKS ═══════════════════ -->
+    <section class="top-picks animate-fade-in-up" id="topPicksSection">
+      <h2 class="section-title">
+        <span class="icon">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/>
+          </svg>
+        </span>
+        Top Picks
+        <span class="count" id="topPicksCount">0</span>
+      </h2>
+      <div class="top-picks-grid" id="topPicksGrid">
+        <!-- Hero cards injected by JS -->
+        <div class="skeleton skeleton-card"></div>
+        <div class="skeleton skeleton-card"></div>
+        <div class="skeleton skeleton-card"></div>
+      </div>
+
+    <div class="top-picks-grid" id="calendarTopPicksGrid" style="display:none;"></div>
+    </section>
+
+    <!-- ═══════════════════ WATCHLIST ═══════════════════ -->
+    <section class="watchlist-section animate-fade-in-up stagger-2" id="watchlistSection">
+      <div class="watchlist-header" style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 16px; flex-wrap: wrap; gap: 12px;">
+        <h2 class="section-title" style="margin-bottom: 0;">
+          <span class="icon">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/>
+              <circle cx="12" cy="12" r="3"/>
+            </svg>
+          </span>
+          Watchlist
+        </h2>
+        
+        <!-- Watchlist Mode & Sector Selectors -->
+        <div class="watchlist-controls" style="display: flex; align-items: center; gap: 12px;">
+          <div class="toggle-group" id="watchlistModeToggle" style="margin: 0;">
+            <button class="toggle-btn active-all" data-mode="custom" style="padding: 4px 12px; font-size: 0.76rem;">📌 Custom</button>
+            <button class="toggle-btn" data-mode="opportunity" style="padding: 4px 12px; font-size: 0.76rem; border-color: var(--amber);">✨ Opportunity Scan</button>
+            <button class="toggle-btn" data-mode="sector" style="padding: 4px 12px; font-size: 0.76rem;">⚡ Sector Scan</button>
+          </div>
+          
+          <div id="dynamicWatchlistConfig" style="display: none; align-items: center; gap: 8px;">
+            <select id="dynamicWatchlistSector" style="height: 28px; background: rgba(255, 255, 255, 0.05); border: 1px solid rgba(255, 255, 255, 0.1); border-radius: 4px; color: var(--text-main); padding: 0 8px; font-size: 0.76rem; font-family: var(--font); cursor: pointer;"></select>
+            <input type="number" id="dynamicWatchlistLimit" min="1" max="25" value="12" style="width: 50px; height: 28px; background: rgba(255, 255, 255, 0.05); border: 1px solid rgba(255, 255, 255, 0.1); border-radius: 4px; color: var(--text-main); padding: 0 6px; font-size: 0.76rem; font-family: var(--font); text-align: center;" title="Number of active tickers to scan" />
+          </div>
+        </div>
+      </div>
+      <div class="watchlist-bar" id="watchlistBar">
+        <!-- Pills injected by JS -->
+
+        <!-- Add ticker input -->
+        <div class="watchlist-input-wrap" id="watchlistInputWrap">
+          <input type="text" class="watchlist-input" id="watchlistInput" placeholder="AAPL" maxlength="6" />
+          <button class="watchlist-input-confirm" id="watchlistConfirmBtn">Add</button>
+        </div>
+
+        <!-- Add button -->
+        <button class="watchlist-add-btn" id="watchlistAddBtn" title="Add ticker to watchlist">+</button>
+      </div>
+
+    </section>
+
+    
+    <!-- ═══════════════════ SCANNER TABS ═══════════════════ -->
+    <section class="scanner-tabs-section animate-fade-in-up stagger-2">
+      <div class="scanner-tabs" id="scannerTabs">
+        <button class="scanner-tab active" data-tab="singles">Single Options</button>
+        <button class="scanner-tab" data-tab="calendars">Calendar Spreads</button>
+        <button class="scanner-tab" data-tab="market_scanner">Market Scanner</button>
+        <button class="scanner-tab" data-tab="youtube_picks">Felix Picks</button>
+        <button class="scanner-tab" data-tab="faq">How It Works</button>
+      </div>
+    </section>
+
+    <!-- ═══════════════════ FILTERS ═══════════════════ -->
+    <section class="filter-section animate-fade-in-up stagger-3">
+      <div class="filter-bar" id="filterBar">
+
+        <!-- Option Type Toggle -->
+        <div class="filter-group">
+          <span class="filter-label">Type</span>
+          <div class="toggle-group" id="typeToggle">
+            <button class="toggle-btn active-all" data-value="all">All</button>
+            <button class="toggle-btn" data-value="call">Calls</button>
+            <button class="toggle-btn" data-value="put">Puts</button>
+          </div>
+        </div>
+
+        <!-- Min DTE -->
+        <div class="filter-group">
+          <span class="filter-label">Min DTE</span>
+          <input type="number" class="filter-input" id="filterMinDTE" min="0" max="365" value="0" />
+        </div>
+
+        <!-- Max DTE -->
+        <div class="filter-group">
+          <span class="filter-label">Max DTE</span>
+          <input type="number" class="filter-input" id="filterMaxDTE" min="0" max="365" value="60" />
+        </div>
+
+        <!-- Min Score Slider -->
+        <div class="filter-group">
+          <span class="filter-label">Min Score</span>
+          <div class="range-wrap">
+            <input type="range" id="filterMinScore" min="0" max="100" value="0" />
+            <span class="range-value" id="minScoreValue">0</span>
+          </div>
+        </div>
+
+        <!-- Max Premium -->
+        <div class="filter-group">
+          <span class="filter-label">Max Premium</span>
+          <input type="number" class="filter-input" id="filterMaxPremium" min="0" step="0.5" placeholder="∞" />
+        </div>
+
+        <!-- Refresh Interval -->
+        <div class="filter-group">
+          <span class="filter-label">Refresh (s)</span>
+          <input type="number" class="filter-input" id="filterRefreshInterval" min="10" max="600" value="60" />
+      </div>
+
+    </section>
+
+    <!-- ═══════════════════ RESULTS TABLE ═══════════════════ -->
+    <section class="results-section animate-fade-in-up stagger-4" id="resultsSection">
+      <h2 class="section-title">
+        <span class="icon">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="3" y="3" width="7" height="7"/>
+            <rect x="14" y="3" width="7" height="7"/>
+            <rect x="3" y="14" width="7" height="7"/>
+            <rect x="14" y="14" width="7" height="7"/>
+          </svg>
+        </span>
+        Scan Results
+        <span class="count" id="resultsCount">0</span>
+      </h2>
+
+      <div class="last-scan-info" id="lastScanInfo">Last scan: —</div>
+
+      <div class="table-wrap" id="tableWrap">
+        <table class="results-table" id="resultsTable">
+          <thead>
+            <tr>
+              <th data-key="score">Score <span class="sort-arrow">▲</span></th>
+              <th data-key="grade">Grade <span class="sort-arrow">▲</span></th>
+              <th data-key="ticker">Ticker <span class="sort-arrow">▲</span></th>
+              <th data-key="option_type">Type <span class="sort-arrow">▲</span></th>
+              <th data-key="strike">Strike <span class="sort-arrow">▲</span></th>
+              <th data-key="underlying_price">Price <span class="sort-arrow">▲</span></th>
+              <th data-key="expiry">Expiry <span class="sort-arrow">▲</span></th>
+              <th data-key="dte">DTE <span class="sort-arrow">▲</span></th>
+              <th data-key="premium">Premium <span class="sort-arrow">▲</span></th>
+              <th data-key="iv">IV <span class="sort-arrow">▲</span></th>
+              <th data-key="iv_percentile">IV% <span class="sort-arrow">▲</span></th>
+              <th data-key="delta">Delta <span class="sort-arrow">▲</span></th>
+              <th data-key="volume">Volume <span class="sort-arrow">▲</span></th>
+              <th data-key="open_interest">OI <span class="sort-arrow">▲</span></th>
+              <th data-key="pop">PoP% <span class="sort-arrow">▲</span></th>
+              <th data-key="ev" title="Expected profit at expiry per share (theoretical fair-value edge)">EV <span class="sort-arrow">▲</span></th>
+              <th data-key="signal">Signal <span class="sort-arrow">▲</span></th>
+              <th>Detail</th>
+            </tr>
+          </thead>
+          <tbody id="resultsBody">
+            <!-- Rows injected by JS -->
+          </tbody>
+        </table>
+
+        <!-- Empty state -->
+        <div class="empty-state" id="emptyState" style="display:none;">
+          <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="11" cy="11" r="8"/>
+            <line x1="21" y1="21" x2="16.65" y2="16.65"/>
+          </svg>
+        </div>
+      </div>
+
+    </section>
+
+  
+    <!-- ═══════════════════ CALENDAR RESULTS TABLE ═══════════════════ -->
+    <section class="results-section animate-fade-in-up stagger-4" id="calendarSection" style="display:none;">
+      <h2 class="section-title">
+        <span class="icon">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="3" y="3" width="7" height="7"/>
+            <rect x="14" y="3" width="7" height="7"/>
+            <rect x="3" y="14" width="7" height="7"/>
+            <rect x="14" y="14" width="7" height="7"/>
+          </svg>
+        </span>
+        Calendar Spreads
+        <span class="count" id="calendarCount">0</span>
+      </h2>
+
+      <div class="table-wrap">
+        <table class="results-table" id="calendarTable">
+          <thead>
+            <tr>
+              <th data-key="score">Score <span class="sort-arrow">▲</span></th>
+              <th data-key="grade">Grade <span class="sort-arrow">▲</span></th>
+              <th data-key="ticker">Ticker <span class="sort-arrow">▲</span></th>
+              <th data-key="option_type">Type <span class="sort-arrow">▲</span></th>
+              <th data-key="strike">Strike <span class="sort-arrow">▲</span></th>
+              <th data-key="underlying_price">Price <span class="sort-arrow">▲</span></th>
+              <th data-key="front_expiry">Sell Exp (Short) <span class="sort-arrow">▲</span></th>
+              <th data-key="back_expiry">Buy Exp (Long) <span class="sort-arrow">▲</span></th>
+              <th data-key="dte_gap">Width (Days) <span class="sort-arrow">▲</span></th>
+              <th data-key="net_debit">Net Debit <span class="sort-arrow">▲</span></th>
+              <th data-key="iv_skew">IV Skew <span class="sort-arrow">▲</span></th>
+              <th data-key="theta_advantage">Theta Adv <span class="sort-arrow">▲</span></th>
+              <th data-key="signal">Signal <span class="sort-arrow">▲</span></th>
+              <th>Detail</th>
+            </tr>
+          </thead>
+          <tbody id="calendarBody">
+          </tbody>
+        </table>
+      </div>
+    </section>
+    <!-- ═══════════════════ MARKET SCANNER SECTION ═══════════════════ -->
+    <section class="results-section animate-fade-in-up stagger-4" id="marketScannerSection" style="display:none;">
+      <h2 class="section-title">
+        <span class="icon">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="11" cy="11" r="8"/>
+            <line x1="21" y1="21" x2="16.65" y2="16.65"/>
+          </svg>
+        </span>
+        Market Scanner
+      </h2>
+
+      <!-- Scanner controls -->
+      <div class="filter-bar scanner-control-bar" style="margin-bottom: 20px; display: flex; gap: 15px; align-items: flex-end; flex-wrap: wrap;">
+        <div class="filter-group" style="flex: 1; min-width: 200px;">
+          <span class="filter-label">Sector / Theme</span>
+          <select class="filter-input" id="scannerSectorSelect" style="width: 100%; height: 38px; background: rgba(255, 255, 255, 0.05); border: 1px solid rgba(255, 255, 255, 0.1); border-radius: 6px; color: var(--text-main); padding: 0 10px;"></select>
+        </div>
+        <div class="filter-group" style="width: 150px;">
+          <span class="filter-label">Sort By</span>
+          <select class="filter-input" id="scannerSortSelect" style="width: 100%; height: 38px; background: rgba(255, 255, 255, 0.05); border: 1px solid rgba(255, 255, 255, 0.1); border-radius: 6px; color: var(--text-main); padding: 0 10px;">
+            <option value="volume">Volume</option>
+            <option value="turnover">Turnover</option>
+          </select>
+        </div>
+        
+        <!-- Filter out derived stocks filter checkbox -->
+        <div class="filter-group" style="display: flex; align-items: center; height: 38px; margin-bottom: 0;">
+          <label style="display: inline-flex; align-items: center; gap: 8px; color: var(--text-secondary); font-size: 0.82rem; cursor: pointer; user-select: none;">
+            <input type="checkbox" id="filterDerivedStocks" checked style="accent-color: var(--cyan); width: 15px; height: 15px; cursor: pointer;" />
+            Hide Derived/Leveraged Stocks
+          </label>
+        </div>
+
+        <button class="btn-scan" id="runMarketScanBtn" style="height: 38px; margin: 0; padding: 0 20px; display: flex; align-items: center; gap: 8px;">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="11" cy="11" r="8"/>
+            <line x1="21" y1="21" x2="16.65" y2="16.65"/>
+          </svg>
+          Scan Market
+        </button>
+      </div>
+
+      <div class="table-wrap">
+        <table class="results-table" id="marketScannerTable">
+          <thead>
+            <tr>
+              <th>Ticker</th>
+              <th>Name</th>
+              <th>Price</th>
+              <th>Change %</th>
+              <th>Volume</th>
+              <th>Turnover</th>
+              <th>Action</th>
+            </tr>
+          </thead>
+          <tbody id="marketScannerBody">
+            <tr>
+              <td colspan="7" style="text-align: center; color: var(--text-muted); padding: 30px;">
+                Select a sector and click Scan Market to discover hot tickers
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+
+    <!-- ═══════════════════ YOUTUBE PICKS SECTION ═══════════════════ -->
+    <section class="results-section animate-fade-in-up stagger-4" id="youtubeSection" style="display:none;">
+      <h2 class="section-title">
+        <span class="icon">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M22.54 6.42a2.78 2.78 0 0 0-1.95-1.96C18.88 4 12 4 12 4s-6.88 0-8.59.46a2.78 2.78 0 0 0-1.95 1.96A29 29 0 0 0 1 12a29 29 0 0 0 .46 5.58 2.78 2.78 0 0 0 1.95 1.96C5.12 20 12 20 12 20s6.88 0 8.59-.46a2.78 2.78 0 0 0 1.95-1.96A29 29 0 0 0 23 12a29 29 0 0 0-.46-5.58z"/>
+            <polygon points="9.75 15.02 15.5 12 9.75 8.98 9.75 15.02"/>
+          </svg>
+        </span>
+        Felix & Friends Predictions
+        <span class="count" id="youtubeCount">0</span>
+      </h2>
+
+      <!-- Active Video Info Card -->
+      <div id="youtubeVideoCard" class="glass-card" style="padding: 20px; margin-bottom: 20px; display: flex; align-items: center; justify-content: space-between; background: rgba(6, 182, 212, 0.03); border: 1px solid rgba(6, 182, 212, 0.15); border-radius: var(--radius-md);">
+        <div style="flex: 1; margin-right: 20px;">
+          <div style="font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--cyan); font-weight: 700; margin-bottom: 6px;">Sample Predictions &middot; Static Analysis, Live Prices</div>
+          <h3 id="youtubeVideoTitle" style="font-size: 1.15rem; font-weight: 800; color: var(--text-primary); margin: 0; line-height: 1.3;">Loading latest video details...</h3>
+          <div id="youtubeTickersFound" style="font-size: 0.8rem; color: var(--text-secondary); margin-top: 8px; font-weight: 500;">Tickers found: Scanning...</div>
+        </div>
+        <a id="youtubeVideoLink" href="#" target="_blank" class="btn-scan" style="background: linear-gradient(135deg, #ef4444, #dc2626); color: white; display: inline-flex; align-items: center; gap: 8px; text-decoration: none;">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6M15 3h6v6M10 14L21 3"/>
+          </svg>
+          Watch Video
+        </a>
+      </div>
+
+      <div class="table-wrap">
+        <table class="results-table" id="youtubeTable">
+          <thead>
+            <tr>
+              <th>Ticker</th>
+              <th>Name</th>
+              <th>Price</th>
+              <th style="width: 45%;">Video Focus / Prediction</th>
+              <th>Sentiment</th>
+              <th>Action</th>
+            </tr>
+          </thead>
+          <tbody id="youtubeBody">
+            <tr>
+              <td colspan="6" style="text-align: center; color: var(--text-muted); padding: 30px;">
+                Loading YouTube predictions...
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Footer -->
+  <footer class="footer">
+    OptionScanner Terminal &middot; Real-time Option Analysis
+  </footer>
+
+  <!-- ═══════════════════ CHART SLIDE-OUT DRAWER ═══════════════════ -->
+  <div class="chart-drawer" id="chartDrawer">
+    <div class="drawer-resize-handle" id="drawerResizeHandle"></div>
+    <div class="chart-drawer-header">
+      <div class="chart-title-wrap">
+        <h3 class="chart-ticker" id="chartTicker">AAPL</h3>
+        <span class="chart-subtitle" id="chartSubtitle">Stock History</span>
+      </div>
+      <div class="chart-drawer-controls">
+        <button class="chart-close-btn" id="chartCloseBtn" title="Close Chart" style="background: transparent; border: none; color: var(--text-muted); font-size: 1.5rem; cursor: pointer; padding: 0 10px; transition: color 0.2s;">&times;</button>
+      </div>
+    </div>
+    <div class="chart-drawer-body">
+      <div id="tradingviewWidget" style="width: 100%; height: 460px; border-radius: 8px; overflow: hidden; margin-bottom: 15px; background: #131722;"></div>
+      <div class="chart-indicators-panel" style="padding: 16px; background: rgba(255,255,255,0.02); border: 1px solid var(--border-glass); border-radius: var(--radius-md);">
+        <div id="tradingviewIndicators">
+          <div style="font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--text-muted); font-weight: 700; margin-bottom: 10px; display: flex; align-items: center; gap: 6px;">
+            ⚡ TradingView Signals
+          </div>
+          <div style="display: flex; align-items: center; gap: 10px; margin-bottom: 12px;">
+            <div id="tvSummaryBadge" style="display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 4px; font-size: 0.76rem; font-weight: 800; text-transform: uppercase;">
+              Loading...
+            </div>
+            <div id="tvSignalVotes" style="font-size: 0.72rem; color: var(--text-secondary);">
+              Buy: - | Sell: - | Neutral: -
+            </div>
+          </div>
+          <div id="tvMetrics" style="font-size: 0.74rem; color: var(--text-secondary); display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px 16px;">
+            <!-- Indicators injected here -->
+          </div>
+        </div>
+      </div>
+      
+            <div class="chart-rating-panel" style="margin-top: 20px; padding: 15px; background: rgba(0,0,0,0.2); border: 1px solid var(--border-glass); border-radius: 8px;">
+        <h4 style="color: var(--text-primary); font-size: 0.9rem; font-weight: 800; margin-bottom: 12px; display: flex; align-items: center; justify-content: space-between;">
+          <span>
+            <span style="color: var(--cyan); margin-right: 6px;">?</span> Stock Rating & Reasoning
+          </span>
+          <span style="font-size: 0.75rem; background: rgba(255,255,255,0.1); padding: 2px 8px; border-radius: 4px; font-weight: 500; color: var(--text-secondary);" id="chartRatingStatus">Loading...</span>
+        </h4>
+        <div id="chartRatingContent" style="display: none;">
+          <div style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 15px;">
+            <div style="text-align: center; background: rgba(255,255,255,0.03); padding: 10px; border-radius: 6px;">
+              <div style="font-size: 0.7rem; color: var(--text-secondary); text-transform: uppercase;">Score</div>
+              <div style="font-size: 1.1rem; font-weight: 800; color: var(--cyan);" id="crScore">-</div>
+            </div>
+            <div style="text-align: center; background: rgba(255,255,255,0.03); padding: 10px; border-radius: 6px;">
+              <div style="font-size: 0.7rem; color: var(--text-secondary); text-transform: uppercase;">Grade</div>
+              <div style="font-size: 1.1rem; font-weight: 800; color: var(--text-primary);" id="crGrade">-</div>
+            </div>
+            <div style="text-align: center; background: rgba(255,255,255,0.03); padding: 10px; border-radius: 6px;">
+              <div style="font-size: 0.7rem; color: var(--text-secondary); text-transform: uppercase;">Trend</div>
+              <div style="font-size: 0.9rem; font-weight: 700; color: var(--text-primary);" id="crTrend">-</div>
+            </div>
+            <div style="text-align: center; background: rgba(255,255,255,0.03); padding: 10px; border-radius: 6px;">
+              <div style="font-size: 0.7rem; color: var(--text-secondary); text-transform: uppercase;">Bias</div>
+              <div style="font-size: 0.9rem; font-weight: 700; color: var(--text-primary);" id="crBias">-</div>
+            </div>
+          </div>
+          <div>
+            <h5 style="color: var(--text-primary); font-size: 0.8rem; margin-bottom: 8px; font-weight: 600;">Technical Signals Used For Rating:</h5>
+            <ul id="crSignals" style="font-size: 0.75rem; color: var(--text-secondary); line-height: 1.4; padding-left: 20px; margin: 0; display: flex; flex-direction: column; gap: 4px;">
+            </ul>
+          </div>
+        </div>
+      </div>
+
+      <div class="chart-options-panel" style="margin-top: 20px; padding-bottom: 30px;">
+        <h4 style="color: var(--text-primary); font-size: 1rem; font-weight: 800; margin-bottom: 12px; display: flex; align-items: center; gap: 8px;">
+          Top Scored Options
+          <span style="font-size: 0.75rem; background: rgba(255,255,255,0.1); padding: 2px 8px; border-radius: 4px; font-weight: 500; color: var(--text-secondary);" id="chartOptionsStatus">Loading...</span>
+        </h4>
+        <div style="display: flex; flex-direction: column; gap: 15px;">
+          <div>
+            <h5 style="color: var(--emerald); font-size: 0.85rem; font-weight: 700; margin-bottom: 8px; text-transform: uppercase;">Top 5 Calls</h5>
+            <div class="table-wrap" style="background: rgba(0,0,0,0.2); border: 1px solid var(--border-glass);">
+              <table class="results-table" style="font-size: 0.75rem; margin-bottom: 0;">
+                <thead>
+                  <tr>
+                    <th>Score</th>
+                    <th>Gr</th>
+                    <th>Type</th>
+                    <th>Strike</th>
+                    <th>Exp Date</th>
+                    <th>DTE</th>
+                    <th>Prem</th>
+                    <th>IV</th>
+                    <th>IV%</th>
+                    <th>Delta</th>
+                    <th>Vol</th>
+                    <th>OI</th>
+                    <th style="width: 35%;">Signal</th>
+                  </tr>
+                </thead>
+                <tbody id="chartCallsBody">
+                  <tr><td colspan="13" style="text-align: center; color: var(--text-muted); padding: 15px;">Loading...</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+          <div>
+            <h5 style="color: var(--rose); font-size: 0.85rem; font-weight: 700; margin-bottom: 8px; text-transform: uppercase;">Top 5 Puts</h5>
+            <div class="table-wrap" style="background: rgba(0,0,0,0.2); border: 1px solid var(--border-glass);">
+              <table class="results-table" style="font-size: 0.75rem; margin-bottom: 0;">
+                <thead>
+                  <tr>
+                    <th>Score</th>
+                    <th>Gr</th>
+                    <th>Type</th>
+                    <th>Strike</th>
+                    <th>Exp Date</th>
+                    <th>DTE</th>
+                    <th>Prem</th>
+                    <th>IV</th>
+                    <th>IV%</th>
+                    <th>Delta</th>
+                    <th>Vol</th>
+                    <th>OI</th>
+                    <th style="width: 35%;">Signal</th>
+                  </tr>
+                </thead>
+                <tbody id="chartPutsBody">
+                  <tr><td colspan="13" style="text-align: center; color: var(--text-muted); padding: 15px;">Loading...</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+      
+    </div>
+  </div>
+
+  <!-- Toast container -->
+  <div class="toast-container" id="toastContainer"></div>
+
+  <!-- Scoring & Methodology Modal -->
+  <div id="methodologyModal" style="position: fixed; inset: 0; background: rgba(10,14,23,0.95); display: none; align-items: center; justify-content: center; z-index: 2000; padding: 20px;">
+    <div class="glass-card" style="width: 100%; max-width: 680px; max-height: 85vh; overflow-y: auto; padding: 30px; border: 1px solid var(--border-glow); display: flex; flex-direction: column; gap: 20px; box-shadow: var(--shadow-glow-cyan);">
+      <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--border-glass); padding-bottom: 15px;">
+        <h3 style="font-size: 1.35rem; font-weight: 800; color: var(--cyan); display: flex; align-items: center; gap: 8px;">
+          📊 Scanner Methodology & Scoring
+        </h3>
+        <button id="closeMethodologyBtn" style="background: transparent; border: none; color: var(--text-secondary); font-size: 1.6rem; cursor: pointer; transition: color 0.2s;">&times;</button>
+      </div>
+      
+      <div style="font-size: 0.86rem; line-height: 1.6; color: var(--text-secondary); display: flex; flex-direction: column; gap: 16px;">
+        <div>
+          <h4 style="color: var(--text-primary); margin-bottom: 6px; font-weight: 700;">📈 Single Options Scoring Model (0-100)</h4>
+          <p style="margin-bottom: 10px;">Scored dynamically using three primary factors to filter high earning potential momentum swings:</p>
+          <ul style="padding-left: 20px; display: flex; flex-direction: column; gap: 6px;">
+            <li><strong>Technical Factors (35%):</strong> Evaluates SMA alignments (SMA 20/50), short-term momentum (5-day trends), volume spikes, and RSI levels (Calls oversold &lt; 30, Puts overbought &gt; 70).</li>
+            <li><strong>Options Flow (45%):</strong> Looks at Implied Volatility (IV) percentile (buying underpriced IV contracts is preferred), volume/open interest ratios, and bid-ask spreads (tight bid-asks are rewarded).</li>
+            <li><strong>Risk/Reward (20%):</strong> Assesses option premium affordability relative to stock price, proximity of strike (ATM or near-ATM gets higher score), and days to expiration (sweet spot is 14-45 DTE).</li>
+          </ul>
+        </div>
+
+        <div style="border-top: 1px solid var(--border-glass); padding-top: 15px;">
+          <h4 style="color: var(--text-primary); margin-bottom: 6px; font-weight: 700;">📅 Calendar Spreads Scoring Model (0-100)</h4>
+          <p style="margin-bottom: 10px;">Focuses on volatility term structures to capture decaying premium on high volatility stocks:</p>
+          <ul style="padding-left: 20px; display: flex; flex-direction: column; gap: 6px;">
+            <li><strong>IV Term Structure (40%):</strong> Prioritizes positive IV Skew (selling high front-month IV, buying cheaper back-month IV).</li>
+            <li><strong>Strike Proximity (25%):</strong> Promotes At-The-Money (ATM) strikes where decay is maximized.</li>
+            <li><strong>DTE Structure (15%):</strong> Sweet spot is 14-30 DTE for front leg with a gap of 14-45 days to the back leg.</li>
+            <li><strong>Cost & Liquidity (20%):</strong> Favors lower net debit costs relative to underlying prices and tight bid-ask spreads on both legs.</li>
+          </ul>
+          <p style="margin-top: 12px; font-size: 0.8rem; font-style: italic; color: var(--amber);">
+            ⚠️ Note: Spreads on extremely high volatility stocks often grade high due to massive front IV inflation. Calls/Puts might be better suited if you expect a strong directional move rather than delta-neutral decay.
+          </p>
+        </div>
+
+        <div style="border-top: 1px solid var(--border-glass); padding-top: 15px;">
+          <h4 style="color: var(--text-primary); margin-bottom: 6px; font-weight: 700;">📡 Autocomplete API Endpoints</h4>
+          <p>Developers can query these HTTP JSON endpoints directly for custom scans or scripts:</p>
+          <code style="display: block; background: rgba(0,0,0,0.3); padding: 10px; border-radius: 4px; font-family: monospace; color: var(--cyan); margin-top: 6px; line-height: 1.4;">
+            • GET /api/scan &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;- Scored options scan results<br>
+            • GET /api/scan/calendars &nbsp;- Scored calendar spread results<br>
+            • GET /api/watchlist &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;- Get current scanned tickers<br>
+            • GET /api/settings &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;- Get scan parameters
+          </code>
+        </div>
+      </div>
+    </div>
+  </div>
+
+    <!-- ═══════════════════ FAQ / HOW IT WORKS SECTION ═══════════════════ -->
+    <section id="faqSection" style="display:none; max-width: 900px; margin: 0 auto; padding: 0 16px 60px;">
+
+      <h2 style="color: var(--text-primary); font-size: 1.4rem; margin-bottom: 24px; display:flex; align-items:center; gap:10px;">
+        <span style="font-size:1.3rem;">?</span> How This Scanner Works
+      </h2>
+
+      <!-- ── Overview ── -->
+      <div class="faq-card">
+        <h3 class="faq-heading">Overview</h3>
+        <p class="faq-body">
+          This tool scans a watchlist of liquid US stocks, pulls their live option chains from Yahoo Finance, and scores every contract on a <strong>0–100 scale</strong>. The score is a weighted blend of three independent signals: what the stock's price action looks like technically, how the options market is pricing risk, and whether the contract's structure gives a favourable risk/reward. Contracts are ranked highest-to-lowest and graded A+→F so the best setups always appear first.
+        </p>
+        <p class="faq-body">
+          Each scan pre-fetches one year of daily price history per ticker in a single pass. That history powers the technical signals, the IV percentile calculation, and the price snapshot — so only one API call per ticker is needed before scanning the option chain.
+        </p>
+      </div>
+
+      <!-- ── Watchlist Modes ── -->
+      <div class="faq-card">
+        <h3 class="faq-heading">Watchlist Modes</h3>
+        <p class="faq-body">The watchlist controls which tickers get scanned. Three modes are available:</p>
+        <ul class="faq-list">
+          <li><strong>📌 Custom</strong> — manually maintained list. Add or remove tickers using the input bar. Your list is saved to disk and reloaded on restart.</li>
+          <li><strong>✨ Opportunity Scan</strong> — automatically selects the highest-volume tickers from a curated pool of the most liquid US names. Refreshes every 10 minutes. Good when you want the system to focus on what's moving.</li>
+          <li><strong>⚡ Sector Scan</strong> — scans a fixed list of representative tickers from a chosen sector (Technology, Semiconductors, Financials, Energy, etc.). Use the sector dropdown and limit field to control which sector and how many tickers to include.</li>
+        </ul>
+      </div>
+
+      <!-- ── Single Options ── -->
+      <div class="faq-card">
+        <h3 class="faq-heading">Single Options Score (0–100)</h3>
+        <p class="faq-body">Every call or put is scored across three components, then combined using fixed weights:</p>
+
+        <div class="faq-table-wrap">
+          <table class="faq-table">
+            <thead><tr><th>Component</th><th>Weight</th><th>What it measures</th></tr></thead>
+            <tbody>
+              <tr><td>Options Flow</td><td>45 %</td><td>IV percentile, bid-ask spread tightness, volume/OI ratio, delta sweet-spot, open interest depth</td></tr>
+              <tr><td>Technical</td><td>35 %</td><td>RSI (Wilder), SMA-20/50 alignment, volume spike, 5-day price momentum</td></tr>
+              <tr><td>Risk / Reward</td><td>20 %</td><td>Premium cost relative to stock price, DTE sweet-spot, moneyness</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <p class="faq-body faq-sub-heading">Options Flow (45%)</p>
+        <ul class="faq-list">
+          <li><strong>IV Percentile</strong> — the scanner records each ticker's at-the-money IV once per scan day. Once ~20 days of history accumulate, this becomes a <strong>true IV rank</strong> (today's IV vs its own 52-week range). Until then it falls back to ranking IV against rolling 30-day historical volatility. Low IV = cheaper options = higher score for buyers.</li>
+          <li><strong>Bid-Ask Spread</strong> — tighter spreads mean less slippage on entry and exit. Spread under 3 % of mid scores highest.</li>
+          <li><strong>Volume / OI Ratio</strong> — unusually high volume relative to open interest can signal institutional or informed flow. Ratio above 3× scores highest.</li>
+          <li><strong>Delta</strong> — calculated via Black-Scholes. The 0.30–0.50 range is preferred: enough directional exposure without overpaying for deep ITM options.</li>
+          <li><strong>Open Interest</strong> — raw depth check. Above 5,000 contracts scores highest; below 100 flags poor liquidity.</li>
+        </ul>
+
+        <p class="faq-body faq-sub-heading">Technical (35%)</p>
+        <ul class="faq-list">
+          <li><strong>RSI (14-period, Wilder's smoothing)</strong> — for calls, oversold (&lt;30) is bullish. For puts, overbought (&gt;70) is bearish.</li>
+          <li><strong>SMA-20 / SMA-50 alignment</strong> — price above SMA-20 above SMA-50 = bullish trend for calls; the reverse for puts.</li>
+          <li><strong>Volume spike</strong> — current volume more than 1.5× the recent average signals heightened interest.</li>
+          <li><strong>5-day momentum</strong> — simple percent change over the last five sessions; confirms or contradicts the trend signals.</li>
+          <li><strong>Relative strength vs SPY</strong> — the stock's 6-month return compared against SPY's. Cross-sectional momentum is one of the most robust factors in market research: outperformers tend to keep outperforming. Beating SPY by 10 %+ scores highest for calls; lagging by 10 %+ scores highest for puts.</li>
+          <li><strong>52-week-high proximity</strong> — stocks within 5 % of their 52-week high historically keep outperforming (favours calls); stocks in a deep drawdown below 70 % of their high favour puts.</li>
+        </ul>
+
+        <p class="faq-body faq-sub-heading">Market Regime Filter</p>
+        <p class="faq-body">
+          Before any contract is scored, the scanner classifies the broad market: <strong>bullish</strong> when SPY trades above its 200-day moving average, <strong>bearish</strong> when below (shown as 🐂/🐻 next to the market badge in the header). Contracts that fight the regime — calls in a bear market, puts in a bull market — take a <strong>−10 point penalty</strong> and are flagged with a "regime headwind" signal; aligned contracts get a +5 nudge. Long options that bet against the prevailing trend lose money far more often than entry indicators suggest, so the filter keeps the top of the list pointed with the tape.
+        </p>
+
+        <p class="faq-body faq-sub-heading">Risk / Reward (20%)</p>
+        <ul class="faq-list">
+          <li><strong>Premium cost</strong> — premium below 1 % of the stock price = low-cost entry and scores highest.</li>
+          <li><strong>DTE sweet-spot</strong> — 14–45 days to expiry is optimal for directional trades: enough time for the move, not so much that you overpay for time value.</li>
+          <li><strong>Moneyness</strong> — slightly OTM (0–3 % out of the money) is preferred: the stock only needs a modest move to go in-the-money.</li>
+        </ul>
+
+        <p class="faq-body faq-sub-heading">Event Risk Penalties</p>
+        <p class="faq-body">Upcoming corporate events within the option's DTE window automatically reduce the score:</p>
+        <ul class="faq-list">
+          <li><strong>Earnings tomorrow</strong> — −30 points. IV crush after the event will destroy most of the option's value overnight.</li>
+          <li><strong>Earnings in 2–5 days</strong> — −20 points. High IV crush risk.</li>
+          <li><strong>Earnings in 6–14 days</strong> — −10 points. Elevated IV will deflate post-announcement.</li>
+          <li><strong>Ex-dividend in 1–3 days</strong> — −8 points. Early exercise risk on calls increases sharply near ex-div.</li>
+          <li>Events flagged but outside the penalty threshold still appear as a warning in the Signal column.</li>
+        </ul>
+      </div>
+
+      <!-- ── PoP & Payoff Chart ── -->
+      <div class="faq-card">
+        <h3 class="faq-heading">Probability of Profit (PoP%), Expected Value (EV) &amp; P&amp;L Payoff Chart</h3>
+        <p class="faq-body">
+          Each single option includes a <strong>PoP%</strong> column: the closed-form <strong>Black-Scholes probability</strong> that the stock finishes past the option's breakeven price at expiry, based on current IV, days to expiry, and the risk-free rate. A PoP of 40 % means there is a 40 % chance the option expires in profit.
+        </p>
+        <p class="faq-body">
+          The <strong>EV</strong> column shows the theoretical <strong>expected profit at expiry per share</strong> under the same model: the probability-weighted average payoff minus the premium paid. Positive EV (green) means the option is priced below its theoretical fair value — an edge for the buyer. Negative EV (red) means you're paying above fair value. A low-PoP option can still be a good buy if its EV is positive, so use PoP and EV together rather than either alone.
+        </p>
+        <ul class="faq-list">
+          <li><span style="color:#34d399;">Green</span> — PoP ≥ 50 %: better-than-even chance of profit.</li>
+          <li><span style="color:#fbbf24;">Amber</span> — PoP 35–49 %: reasonable odds for a directional bet.</li>
+          <li><span style="color:#f87171;">Red</span> — PoP &lt; 35 %: long-shot trade; high reward potential but low probability.</li>
+        </ul>
+        <p class="faq-body">
+          Click the <strong>▶ expand arrow</strong> on any row to open the detail panel. The right side shows an <strong>at-expiry P&amp;L payoff chart</strong> drawn directly in the browser. It plots profit/loss at every stock price between 70 % and 130 % of the current price:
+        </p>
+        <ul class="faq-list">
+          <li>The <span style="color:#06b6d4;">cyan dashed line</span> marks the breakeven price — where the trade starts to profit.</li>
+          <li>The <span style="color:#f59e0b;">amber dashed line</span> marks the current stock price ("Now").</li>
+          <li>The curve is <span style="color:#34d399;">green</span> where the trade expires profitable and <span style="color:#f87171;">red</span> where it expires at a loss.</li>
+          <li>Y-axis labels show max profit, $0, and max loss. X-axis shows the price range.</li>
+        </ul>
+        <p class="faq-body">The left side of the expanded panel shows score component bars (Technical, Options Flow, Risk/Reward) plus stat chips for IV%, Delta, Theta, Vega, and any event warnings.</p>
+      </div>
+
+      <!-- ── Calendar Spreads ── -->
+      <div class="faq-card">
+        <h3 class="faq-heading">Calendar Spreads Score (0–100)</h3>
+        <p class="faq-body">
+          A calendar spread means <strong>selling a near-term option (short leg) and buying a further-dated option (long leg) at the same strike</strong>. You collect faster theta decay on the short leg while the long leg holds its value longer. The table shows the expiry you <em>sell</em> (Sell Exp / Short), the expiry you <em>buy</em> (Buy Exp / Long), and the <strong>Width (Days)</strong> — the number of calendar days between the two expirations.
+        </p>
+
+        <div class="faq-table-wrap">
+          <table class="faq-table">
+            <thead><tr><th>Component</th><th>Weight</th><th>What it measures</th></tr></thead>
+            <tbody>
+              <tr><td>IV Term Structure</td><td>40 %</td><td>Is front-month IV higher than back-month IV? (sell expensive, buy cheap)</td></tr>
+              <tr><td>Strike Proximity</td><td>25 %</td><td>How close is the strike to the current stock price? (ATM = max profit)</td></tr>
+              <tr><td>DTE Structure</td><td>15 %</td><td>Is the front leg 14–30 DTE? Is the gap between legs 14–45 days?</td></tr>
+              <tr><td>Cost Efficiency</td><td>10 %</td><td>Net debit paid vs underlying price — lower is better</td></tr>
+              <tr><td>Liquidity</td><td>10 %</td><td>Combined OI and bid-ask spread tightness on both legs</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <ul class="faq-list" style="margin-top:12px;">
+          <li><strong>IV Term Structure</strong> — the single most important factor. If front IV ÷ back IV ≥ 1.15, the skew is strong (score 95). If front IV &lt; back IV (inverted), the setup works against you and scores poorly.</li>
+          <li><strong>Strike Proximity</strong> — calendars reach max profit when the stock closes exactly at the strike on front-leg expiry. Within 1 % of the money scores 95; beyond 12 % away scores 15.</li>
+          <li><strong>DTE Structure</strong> — front leg at 14–30 DTE hits the steepest part of the theta curve. A 14–45 day gap between legs leaves room for the trade to play out without paying for excessive back-month decay.</li>
+          <li><strong>Width (Days)</strong> — the raw number of calendar days between the sell expiry and the buy expiry. Wider is not always better; a gap over 90 days starts to reduce the score as the back leg becomes expensive.</li>
+          <li><strong>Cost Efficiency</strong> — net debit below 1 % of the stock price with 40 %+ offset from the short leg scores 90.</li>
+          <li><strong>Liquidity</strong> — the weakest leg sets the floor. Both legs need healthy OI and tight spreads or fills will be poor.</li>
+        </ul>
+      </div>
+
+      <!-- ── Greeks ── -->
+      <div class="faq-card">
+        <h3 class="faq-heading">How the Greeks Are Calculated</h3>
+        <p class="faq-body">
+          Delta, gamma, theta and vega are computed using the <strong>Black-Scholes model</strong> directly from each contract's strike, days to expiry, implied volatility, and the current stock price (risk-free rate assumed 5 %). These are the same formulas used by professional pricing models — they give accurate theoretical values for liquid options within a few percent of exchange-quoted greeks.
+        </p>
+        <ul class="faq-list">
+          <li><strong>Delta</strong> — rate of change in option price per $1 move in the stock. 0.50 = ATM. Calls are positive (0 to 1); puts are negative (−1 to 0).</li>
+          <li><strong>Gamma</strong> — rate of change of delta per $1 move. Highest near expiry and ATM — be aware of accelerating delta risk.</li>
+          <li><strong>Theta</strong> — daily time decay in dollars per contract (per day, negative for buyers).</li>
+          <li><strong>Vega</strong> — change in option price per 1 % move in IV. High vega = sensitive to IV changes.</li>
+        </ul>
+      </div>
+
+      <!-- ── Stock Chart & Rating ── -->
+      <div class="faq-card">
+        <h3 class="faq-heading">Stock Chart, TradingView Signals &amp; Stock Rating</h3>
+        <p class="faq-body">
+          Click the <strong>ticker symbol</strong> on any result row to open the stock chart drawer. It contains three panels:
+        </p>
+        <ul class="faq-list">
+          <li><strong>TradingView Chart</strong> — full interactive candlestick chart powered by TradingView's embedded widget. Includes built-in drawing tools, timeframe selection, and indicators.</li>
+          <li><strong>TradingView Signals</strong> — live technical summary (Buy / Sell / Neutral vote count) plus key indicator values: RSI, MACD, Stochastic RSI, CCI, ADX, and moving averages (EMA10, SMA10, EMA20, SMA20). Pulled from TradingView's public screener for NASDAQ, NYSE, or AMEX as appropriate.</li>
+          <li><strong>Stock Rating &amp; Reasoning</strong> — an independent technical score (0–100) calculated server-side from 60 days of Yahoo Finance history. It uses RSI, SMA-20/50 alignment, and volume spike detection to produce a trend label (Uptrend, Downtrend, Neutral, etc.) and an options bias recommendation (CALL / PUT / LEAN CALL / LEAN PUT / NEUTRAL).</li>
+          <li><strong>Top 5 Calls / Top 5 Puts</strong> — the highest-scored options for that specific ticker, rescanned on demand, shown in compact tables.</li>
+        </ul>
+      </div>
+
+      <!-- ── Market Scanner ── -->
+      <div class="faq-card">
+        <h3 class="faq-heading">Market Scanner Tab</h3>
+        <p class="faq-body">
+          The Market Scanner tab lets you quickly survey a sector or theme without changing your main watchlist. Select a sector from the dropdown (Technology, Semiconductors, Internet &amp; Software, Automotive, Growth Stocks, Financials, Energy, Biotechnology), choose whether to sort by volume or turnover, and click <strong>Scan Market</strong>. The scanner fetches live price and volume snapshots for the representative tickers in that sector and returns them sorted. From the results you can click <strong>Add to Watchlist</strong> to include any ticker in your next full option scan.
+        </p>
+      </div>
+
+      <!-- ── Felix Picks ── -->
+      <div class="faq-card">
+        <h3 class="faq-heading">Felix Picks Tab</h3>
+        <p class="faq-body">
+          The Felix &amp; Friends Picks tab surfaces a curated set of tickers with predictions and sentiment labels based on the latest video analysis from the Felix &amp; Friends YouTube channel. Live prices are fetched from Yahoo Finance so you can see where each stock is trading relative to the video's price targets. Use it as a starting point for research — not a trade recommendation.
+        </p>
+      </div>
+
+      <!-- ── Grade table ── -->
+      <div class="faq-card">
+        <h3 class="faq-heading">Grade Scale</h3>
+        <div class="faq-table-wrap">
+          <table class="faq-table">
+            <thead><tr><th>Grade</th><th>Score Range</th><th>Interpretation</th></tr></thead>
+            <tbody>
+              <tr><td><span style="color:#a78bfa;font-weight:700;">A+</span></td><td>90 – 100</td><td>Exceptional setup across all three factors</td></tr>
+              <tr><td><span style="color:#34d399;font-weight:700;">A</span></td><td>80 – 89</td><td>Strong setup — most factors aligned</td></tr>
+              <tr><td><span style="color:#60a5fa;font-weight:700;">B</span></td><td>70 – 79</td><td>Good setup with minor weaknesses</td></tr>
+              <tr><td><span style="color:#fbbf24;font-weight:700;">C</span></td><td>60 – 69</td><td>Average — some factors conflicting</td></tr>
+              <tr><td><span style="color:#f97316;font-weight:700;">D</span></td><td>50 – 59</td><td>Below average — proceed with caution</td></tr>
+              <tr><td><span style="color:#f87171;font-weight:700;">F</span></td><td>&lt; 50</td><td>Poor setup — avoid</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- ── API Endpoints ── -->
+      <div class="faq-card">
+        <h3 class="faq-heading">API Endpoints</h3>
+        <p class="faq-body">All data is available as JSON for custom scripts or integrations:</p>
+        <code style="display:block; background:rgba(0,0,0,0.3); padding:12px; border-radius:6px; font-family:monospace; color:var(--cyan); line-height:1.7; font-size:0.8rem;">
+          GET /api/scan &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;— Scored single options results<br>
+          GET /api/scan/calendars &nbsp;&nbsp;&nbsp;— Scored calendar spread results<br>
+          GET /api/watchlist &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;— Current scanned tickers<br>
+          GET /api/settings &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;— Current scan parameters<br>
+          GET /api/stock/history &nbsp;&nbsp;&nbsp;&nbsp;— Daily OHLCV candlestick data<br>
+          GET /api/stock/tradingview &nbsp;— TradingView technical signals<br>
+          GET /api/stock/{ticker}/rating &nbsp;— Server-side stock technical rating<br>
+          GET /api/stock/{ticker}/options — Top scored calls &amp; puts for a ticker<br>
+          GET /api/scanner/scan &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;— Market sector snapshot scan<br>
+          GET /api/option/payoff &nbsp;&nbsp;&nbsp;&nbsp;— P&amp;L payoff curve data (optionlab)
+        </code>
+      </div>
+
+      <!-- ── Limitations ── -->
+      <div class="faq-card">
+        <h3 class="faq-heading">Important Limitations</h3>
+        <ul class="faq-list">
+          <li>Scores rank contracts <em>relative</em> to the model's criteria — they are not profit guarantees. Always verify with your own analysis before trading.</li>
+          <li>IV percentile starts as a realized-volatility proxy (52-week rolling historical volatility). As the scanner runs day after day it records real ATM IV history per ticker and automatically switches to a true IV rank once ~20 days accumulate.</li>
+          <li>PoP% is a theoretical probability based on Black-Scholes assumptions. Real markets can move more than the model expects, especially around earnings or macro events.</li>
+          <li>The P&amp;L payoff chart shows theoretical at-expiry values only — it does not account for early exit, theta decay mid-trade, or changing IV.</li>
+          <li>Upcoming <strong>earnings</strong> within the option's DTE window are flagged and apply a score penalty (up to −30 points). Earnings cause IV crush after the event which destroys option buyers who hold through.</li>
+          <li>Upcoming <strong>ex-dividend dates</strong> within DTE are flagged. Early exercise risk on calls increases near ex-div dates. Projected ex-div dates are estimated from the stock's historical dividend frequency.</li>
+          <li>Macro events (FOMC, CPI) are not yet tracked. Always check the economic calendar if your option expires near month-end or a Fed meeting date.</li>
+          <li>Data is sourced from Yahoo Finance which can have brief delays or gaps on illiquid strikes. Verify prices with your broker before entering.</li>
+          <li>Options with fewer than 5 open interest <em>and</em> fewer than 2 contracts of volume in the current session are filtered out as too illiquid to trade reliably.</li>
+        </ul>
+      </div>
+
+    </section>
+
+    <!-- App Script --><script src="/static/app.js?v=19"></script></body></html>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
